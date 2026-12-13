@@ -1,4 +1,4 @@
-"""Обучить ансамбль LightGBM и CatBoost и проверить топ-10 для Stepik."""
+"""Обучить ансамбль LightGBM и CatBoost"""
 import argparse
 import gc
 import hashlib
