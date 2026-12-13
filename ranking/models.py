@@ -1,4 +1,4 @@
-"""Параметры и обучение LightGBM и CatBoost для моделей E5 и E8_all."""
+"""Параметры и обучение LightGBM и CatBoost для ранжирования."""
 from dataclasses import dataclass
 
 import lightgbm as lgb
@@ -80,5 +80,5 @@ def train_lgb(frame, variant, seed):
                      learning_rate=0.055 * 160 / variant.trees)
 
 
-E5 = Variant(bm25=True, trees=160, seeds=(42, 2024, 7))
+LGB_CONFIG = Variant(bm25=True, trees=160, seeds=(42, 2024, 7))
 DAYS = range(5)

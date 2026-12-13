@@ -1,6 +1,4 @@
-"""Разбор текстов порциями, E8 без использования target."""
-import argparse
-from pathlib import Path
+"""Тексты и статистики показов без использования меток."""
 import numpy as np
 import pandas as pd
 from ranking.base import CACHE, WORK, DAYS, TEST, read, KEY
@@ -30,7 +28,7 @@ def raw_days(data):
             full = pd.read_pickle(CACHE/f"{split}-{d}.pkl")
             if not all(np.array_equal(raw[k].to_numpy(), full[k].to_numpy()) for k in KEY):
                 raise ValueError("Ключи не совпали")
-            # Столбцы для E8 берём по всем показам, в том числе неактивным.
+            # Статистики считаем по всем показам, в том числе неактивным.
             short = full[["query_key","category","location_id"]+VALUES].copy()
             del full
             raw["norm"] = raw.title.fillna("").map(lambda s:" ".join(tokenize(s)[0]))
@@ -94,19 +92,11 @@ def transform(x,s):
         out[col+"_location_share"] = s[2][col].reindex(keys,fill_value=0.).to_numpy() if s else 0.
     return pd.DataFrame(out,index=x.index)
 
-def e8(name,days):
-    shared = stats(ALL) if name=="E8_all" else None
-    for d in days:
-        x = pd.read_pickle(WORK/f"stats-{d}.pkl").iloc[positions(d)].reset_index(drop=True)
-        scope = shared if shared is not None else stats([t for t in ALL if t<d])
-        block_write(name,d,transform(x,scope))
-        print(name,d,len(x),flush=True)
-        del scope,x
 
-if __name__=="__main__":
-    ap=argparse.ArgumentParser()
-    ap.add_argument("--data",type=Path,required=True)
-    args=ap.parse_args()
-    raw_days(args.data)
-    for name in ("E8_all","E8_past"):
-        e8(name,DAYS)
+def build_query_stats(days):
+    """Показатели для каждого кандидата относительно всей партии показов."""
+    shared = stats(ALL)
+    for day in days:
+        frame = pd.read_pickle(WORK / f"stats-{day}.pkl").iloc[positions(day)]
+        block_write("query_stats", day, transform(frame, shared))
+        print("Статистики показов", day, len(frame), flush=True)

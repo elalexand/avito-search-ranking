@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ranking.models import DAYS, E5, cat_model, predict, train_lgb
+from ranking.models import DAYS, LGB_CONFIG, cat_model, predict, train_lgb
 from ranking.features import KEY, predictors
 from ranking.query_features import HISTORY, LEXICAL
 from ranking.metrics import QueryMetric, sanity_check
@@ -56,7 +56,7 @@ def fit(train):
     cat = cat_model()
     cat.fit(train[names].astype({"category": "int32"}), y, cat_features=["category"])
     del y
-    models = [train_lgb(train, E5, seed) for seed in E5.seeds]
+    models = [train_lgb(train, LGB_CONFIG, seed) for seed in LGB_CONFIG.seeds]
     if any(m.feature_name() != cols(train, True) for m in models):
         raise ValueError("Неверные признаки")
     return cat, models

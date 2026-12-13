@@ -1,4 +1,4 @@
-"""Обучить финальный ансамбль E12 и проверить топ-10 для Stepik."""
+"""Обучить ансамбль LightGBM и CatBoost и проверить топ-10 для Stepik."""
 import argparse
 import gc
 import hashlib
@@ -10,7 +10,7 @@ import pandas as pd
 
 from ranking.base import BASE, CACHE, DAYS, KEY, TEST, WORK, fit, read, score, training
 from ranking.blend import group_info, mix, normalize
-from ranking.data import e8, make_test, raw_days
+from ranking.data import build_query_stats, make_test, raw_days
 from ranking.pack_submission import align_predictions, pack_submission
 from ranking.prepare import prepare
 from ranking.query_features import prepare_extras
@@ -27,20 +27,20 @@ def prepare_inputs(data):
     prepare_extras(data, CACHE, BASE)
     raw_days(data)
     make_test()
-    e8("E8_all", (*DAYS, *TEST))
+    build_query_stats((*DAYS, *TEST))
 
 
-def blend(e5, e8_all):
-    if not e5[KEY].equals(e8_all[KEY]):
-        raise ValueError("Порядок пар в прогнозах E5 и E8_all различается")
-    groups, _ = group_info(e5)
-    values = [normalize(part.score, groups) for part in (e5, e8_all)]
-    return e5[KEY].assign(score=mix(values, WEIGHTS))
+def blend(baseline, extended):
+    if not baseline[KEY].equals(extended[KEY]):
+        raise ValueError("Порядок пар в двух прогнозах различается")
+    groups, _ = group_info(baseline)
+    values = [normalize(part.score, groups) for part in (baseline, extended)]
+    return baseline[KEY].assign(score=mix(values, WEIGHTS))
 
 
 def predict_parts(stage):
     """Держим в памяти одну группу моделей и одну порцию теста."""
-    for name, blocks in (("E5", ()), ("E8_all", ("E8_all",))):
+    for name, blocks in (("baseline", ()), ("query_stats", ("query_stats",))):
         print(f"Обучение {name} на днях 0–4", flush=True)
         models = fit(training(DAYS, blocks))
         for day in TEST:
@@ -55,8 +55,8 @@ def predict_parts(stage):
 def save_result(data, stage):
     parts = []
     for day in TEST:
-        a = pd.read_pickle(stage / f"E5-{day}.pkl")
-        b = pd.read_pickle(stage / f"E8_all-{day}.pkl")
+        a = pd.read_pickle(stage / f"baseline-{day}.pkl")
+        b = pd.read_pickle(stage / f"query_stats-{day}.pkl")
         parts.append(blend(a, b))
     types = dict.fromkeys(KEY, "string")
     template = pd.read_csv(data / "sample_submission.csv", usecols=KEY, dtype=types)

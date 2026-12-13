@@ -1,6 +1,5 @@
-"""Проверки принятой конфигурации E12 и полного запуска на искусственных данных."""
+"""Проверки финальной модели и полного запуска на искусственных данных."""
 import hashlib
-import json
 from pathlib import Path
 import subprocess
 import sys
@@ -10,7 +9,9 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from make_e12 import WEIGHTS, blend
+from experiments.validate import choose, paired_interval, train_days
+from ranking.metrics import sanity_check
+from train_ranker import WEIGHTS, blend
 from ranking.base import DAYS, KEY, TEST
 from ranking.pack_submission import pack_submission
 
@@ -19,12 +20,26 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class FinalTests(unittest.TestCase):
     def test_reference(self):
-        reports = ROOT / "experiments/reports"
-        selection = json.loads((reports / "series_selection.json").read_text())
-        audit = json.loads((reports / "series_audit.json").read_text())
-        self.assertEqual(selection["selected"], "E12")
-        self.assertEqual(selection["config"]["E12"]["weights"], list(WEIGHTS))
-        self.assertEqual(audit["sha256"], hashlib.sha256((ROOT / "submission.txt").read_bytes()).hexdigest())
+        self.assertEqual(WEIGHTS, (0.1, 0.9))
+        expected = "f447a0716365698153991fa04b3c2dcc7bb74dc162507bb9ff02351731ed8ec7"
+        self.assertEqual(hashlib.sha256((ROOT / "submission.txt").read_bytes()).hexdigest(), expected)
+
+    def test_metric_ties_and_truncation(self):
+        sanity_check()
+
+    def test_temporal_gap(self):
+        for day in (2, 3, 4):
+            self.assertEqual(list(train_days(day)), list(range(day - 1)))
+
+    def test_weight_selection(self):
+        with self.assertRaises(ValueError):
+            choose({2: {}, 3: {}, 4: {}})
+        deltas = {2: {1: [.01], 2: [.08], 3: [.02]}, 3: {1: [.01], 2: [-.001], 3: [.02]}}
+        self.assertEqual(choose(deltas), 3)
+        self.assertIsNone(choose({2: {1: [.0005]}, 3: {1: [.0005]}}))
+
+    def test_paired_interval(self):
+        np.testing.assert_allclose(paired_interval([np.zeros(5), np.ones(5)]), [.5, .5])
 
     def test_blend_per_search(self):
         a = pd.DataFrame(dict(search_id=list("aabbc"), item_id=list("12345"), score=[1, 2, 0, 0, 1]))
@@ -57,7 +72,7 @@ class FinalTests(unittest.TestCase):
             template = frame[KEY].iloc[::-1].assign(score=0.0)
             template.to_csv(data / "sample_submission.csv", index=False)
             (data / "packed_sample_submission.csv").write_text(pack_submission(template))
-            subprocess.run([sys.executable, str(ROOT / "make_e12.py"), "--data", "."],
+            subprocess.run([sys.executable, str(ROOT / "train_ranker.py"), "--data", "."],
                            cwd=data, check=True, stdout=subprocess.DEVNULL)
             result = pd.read_csv(data / "output/submission.csv", dtype=dict.fromkeys(KEY, "string"))
             self.assertEqual(result[KEY].values.tolist(), template[KEY].values.tolist())
