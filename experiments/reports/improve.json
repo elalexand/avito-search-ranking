@@ -1,0 +1,60 @@
+{
+  "selected": "E0",
+  "eligible": [
+    "E0"
+  ],
+  "base4": "E2",
+  "base5": "E2",
+  "configurations": {
+    "E0": {
+      "history": false,
+      "bm25": false,
+      "trees": 160,
+      "seeds": [
+        42
+      ]
+    },
+    "E1": {
+      "history": true,
+      "bm25": false,
+      "trees": 160,
+      "seeds": [
+        42
+      ]
+    },
+    "E2": {
+      "history": false,
+      "bm25": true,
+      "trees": 160,
+      "seeds": [
+        42
+      ]
+    },
+    "E3": {
+      "history": true,
+      "bm25": true,
+      "trees": 160,
+      "seeds": [
+        42
+      ]
+    },
+    "E4": {
+      "history": false,
+      "bm25": true,
+      "trees": 640,
+      "seeds": [
+        42
+      ]
+    },
+    "E5": {
+      "history": false,
+      "bm25": true,
+      "trees": 160,
+      "seeds": [
+        42,
+        2024,
+        7
+      ]
+    }
+  }
+}
